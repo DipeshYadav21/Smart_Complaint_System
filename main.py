@@ -58,14 +58,30 @@ def create_complaint(complaint : ComplaintCreate):
 @app.get("/viewcomplaints/{complaint_id}")
 def get_complaints(complaint_id:int):
 
-  for complaint in complaints :
-    if complaint["id"] == complaint_id:
-      return complaint
+   connection = get_db_connection()
 
-  raise HTTPException(
+   cursor = connection.cursor(dictionary=True)
+
+   query = "Select * from complaints where id = %s"
+   cursor.execute(query,(complaint_id,))
+
+   result = cursor.fetchone()
+
+   cursor.close()
+   connection.close()
+
+  # for complaint in complaints :
+  #   if complaint["id"] == complaint_id:
+  #     return complaint
+
+  
+   if result is None:
+     raise HTTPException(
       status_code= 404,
       detail = "Complaint not found"
     )
+
+   return result 
 
 
 
