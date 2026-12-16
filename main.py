@@ -84,27 +84,51 @@ def get_complaints(complaint_id:int):
    return result 
 
 
+@app.get("/viewall")
+def get_all_complaints():
+
+   connection = get_db_connection()
+   cursor = connection.cursor(dictionary = True)
+
+   query = "select * from complaints"
+   cursor.execute(query)
+
+   result = cursor.fetchall()
+
+   cursor.close()
+   connection.close()
+
+   return result
 
 @app.get("/viewcomplaintsCategory/")
 def get_complaints(
     category: Annotated[Optional[str], Query()] = None,
     status: Annotated[Optional[str], Query()] = None
 ):
-    result = complaints
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    query = "SELECT * FROM complaints WHERE 1=1"
+    values = []
 
     if category:
-        result = [
-          complaint  for complaint in complaints 
-            if complaints["category"].lower() == category.lower()
-        ]
+        query += " AND LOWER(category) = LOWER(%s)"
+        values.append(category)
 
     if status:
-        result = [
-           complaint for  complaint in complaints 
-            if complaints["status"].lower() == status.lower()
-        ]
+        query += " AND LOWER(status) = LOWER(%s)"
+        values.append(status)
 
-    return result  
+    cursor.execute(query, tuple(values))
+
+    result = cursor.fetchall()
+
+    cursor.close()
+    connection.close()
+
+    return result
+
+
 
 @app.delete("/removecomplaints/{complaint_id}")
 def delete_complaint(complaint_id: int):
