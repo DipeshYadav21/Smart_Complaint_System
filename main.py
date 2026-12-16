@@ -1,0 +1,156 @@
+from fastapi import FastAPI ,HTTPException ,Query
+from schemas import ComplaintCreate , ComplaintUpdate, ComplaintStatusUpdate
+from typing import Annotated, Optional
+from database import get_db_connection
+
+app = FastAPI(
+  title = 'Welcome Complaint Management System',
+  description = "Api for managing college and hostel complaints" )
+ 
+  
+#Temporary Storage
+complaints = []
+
+@app.get("/")
+def home():
+  return {
+    "message": "Welcome to Smart Complaint Managemnt System"
+  }
+
+@app.post("/create/")
+def create_complaint(complaint : ComplaintCreate):
+
+
+  connection = get_db_connection()
+  cursor = connection.cursor()
+
+  query = """
+     Insert Into complaints
+     (student_name, title, description, category) 
+     Values(%s, %s, %s, %s) 
+
+   """
+
+  values = (
+     complaint.student_name,
+     complaint.title,
+     complaint.description,
+     complaint.category
+     
+  )
+
+  cursor.execute(query, values)
+  connection.commit()
+
+  complaint_id = cursor.lastrowid
+
+  cursor.close()
+  connection.close()
+
+  return {
+     "message": "Complaint Created Successfully",
+     "complaint_id": complaint_id
+
+  }
+     
+  
+
+@app.get("/viewcomplaints/{complaint_id}")
+def get_complaints(complaint_id:int):
+
+  for complaint in complaints :
+    if complaint["id"] == complaint_id:
+      return complaint
+
+  raise HTTPException(
+      status_code= 404,
+      detail = "Complaint not found"
+    )
+
+
+
+@app.get("/viewcomplaintsCategory/")
+def get_complaints(
+    category: Annotated[Optional[str], Query()] = None,
+    status: Annotated[Optional[str], Query()] = None
+):
+    result = complaints
+
+    if category:
+        result = [
+          complaint  for complaint in complaints 
+            if complaints["category"].lower() == category.lower()
+        ]
+
+    if status:
+        result = [
+           complaint for  complaint in complaints 
+            if complaints["status"].lower() == status.lower()
+        ]
+
+    return result  
+
+@app.delete("/removecomplaints/{complaint_id}")
+def delete_complaint(complaint_id: int):
+
+   for complaint in complaints:
+      if complaint['id'] == complaint_id:
+          complaints.remove(complaint)
+
+          return {
+            "message": "Complaint deleted Successfully"  
+          }
+
+
+   raise HTTPException(
+       status_code= 404, detail = "Complaint not found"
+    )
+
+@app.put("/editcpmplaints/{complaint_id}")
+def update_complaint(complaint_id: int, data: ComplaintUpdate):
+
+   for complaint in complaints:
+      if complaint["id"] == complaint_id:
+
+         if complaint["status"] != "Pending":
+            raise HTTPException(
+               status_code=400,
+               detail = "Only Pending Complaint can be edited"
+            )
+         
+         complaint["title"] = data.title
+         complaint["description"] = data.description
+         complaint["category"] = data.category
+
+         return {
+            "message": "Complaint Update Successfully",
+            "complaint": complaint
+         }
+   raise HTTPException(status_code= 404, detail= "Complaint Not  Found")
+
+@app.put("/complaints/{complaint_id}/status")
+def update_status(complaint_id : int, data: ComplaintStatusUpdate):
+
+   for complaint in complaints:
+       if complaint["id"] == complaint_id:
+          complaint["status"] = data.status
+
+          return{
+             "message": "Status Update Successfully",
+             "complaint" : complaint
+          }
+   raise  HTTPException(
+      status_code= 404, 
+      detail = "Complaint Not Found"
+   )  
+    
+       
+      
+                            
+                          
+
+   
+
+
+
+
