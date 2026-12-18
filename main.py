@@ -130,35 +130,35 @@ def get_complaints(
 
 
 
-@app.delete("/removecomplaints/{complaint_id}")
-def delete_complaint(complaint_id: int):
+# @app.delete("/removecomplaints/{complaint_id}")
+# def delete_complaint(complaint_id: int):
 
-     connection = get_db_connection()
-     cursor = connection.cursor(dictionary = True)
+#      connection = get_db_connection()
+#      cursor = connection.cursor(dictionary = True)
 
-     query = "Select * from complaints where id = %s"
-     cursor.execute(query,(complaint_id,))
+#      query = "Select * from complaints where id = %s"
+#      cursor.execute(query,(complaint_id,))
 
-     result = cursor.fetchone()
+#      result = cursor.fetchone()
 
-     if result is None:
-            cursor.close()
-            connection.close()
-            raise HTTPException(
-                status_code= 404, detail = "Complaint not found"
-            )
+#      if result is None:
+#             cursor.close()
+#             connection.close()
+#             raise HTTPException(
+#                 status_code= 404, detail = "Complaint not found"
+#             )
 
-     query = "Delete from complaints where id = %s"
-     cursor.execute(query,(complaint_id,))
+#      query = "Delete from complaints where id = %s"
+#      cursor.execute(query,(complaint_id,))
 
-     connection.commit()
+#      connection.commit()
 
-     cursor.close()
-     connection.close()
+#      cursor.close()
+#      connection.close()
 
-     return {
-         "message": "complaint deleted successfully"
-     }
+#      return {
+#          "message": "complaint deleted successfully"
+#      }
 
 
 
@@ -297,6 +297,89 @@ def update_status(complaint_id : int, data: ComplaintStatusUpdate):
   #     detail = "Complaint Not Found"
   #  )  
     
+
+@app.delete("/student/complaints/{complaint_id}")
+def student_delete_complaint(complaint_id: int, student_name: str):
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    # Check complaint ownership
+    query = """
+        SELECT * FROM complaints
+        WHERE id = %s AND student_name = %s
+    """
+    cursor.execute(query, (complaint_id, student_name))
+
+    result = cursor.fetchone()
+
+    if result is None:
+        cursor.close()
+        connection.close()
+        raise HTTPException(
+            status_code=404,
+            detail="Complaint not found"
+        )
+
+    # Check complaint status
+    if result["status"] != "Pending":
+        cursor.close()
+        connection.close()
+        raise HTTPException(
+            status_code=400,
+            detail="Only Pending complaints can be deleted"
+        )
+
+    # Delete complaint
+    query = """
+        DELETE FROM complaints
+        WHERE id = %s AND student_name = %s
+    """
+    cursor.execute(query, (complaint_id, student_name))
+
+    connection.commit()
+
+    cursor.close()
+    connection.close()
+
+    return {
+        "message": "Your complaint deleted successfully"
+    }
+
+
+@app.delete("/admin/complaints/{complaint_id}")
+def admin_delete_complaint(complaint_id: int):
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    # Check complaint exists
+    query = "SELECT * FROM complaints WHERE id = %s"
+    cursor.execute(query, (complaint_id,))
+
+    result = cursor.fetchone()
+
+    if result is None:
+        cursor.close()
+        connection.close()
+        raise HTTPException(
+            status_code=404,
+            detail="Complaint not found"
+        )
+
+    # Delete complaint
+    query = "DELETE FROM complaints WHERE id = %s"
+    cursor.execute(query, (complaint_id,))
+
+    connection.commit()
+
+    cursor.close()
+    connection.close()
+
+    return {
+        "message": "Complaint deleted successfully by Admin",
+        "complaint_id": complaint_id
+    }
        
       
                             
