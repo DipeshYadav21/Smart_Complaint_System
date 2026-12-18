@@ -149,40 +149,124 @@ def delete_complaint(complaint_id: int):
 @app.put("/editcpmplaints/{complaint_id}")
 def update_complaint(complaint_id: int, data: ComplaintUpdate):
 
-   for complaint in complaints:
-      if complaint["id"] == complaint_id:
+   connection = get_db_connection()
+   cursor = connection.cursor(dictionary = True)
 
-         if complaint["status"] != "Pending":
-            raise HTTPException(
-               status_code=400,
-               detail = "Only Pending Complaint can be edited"
-            )
+   query = "select status from complaints where id = %s"
+   cursor.execute(query,(complaint_id,))
+
+   result = cursor.fetchone()
+
+   if result is None:
+       cursor.close()
+       connection.close()
+       raise HTTPException(
+           status_code= 404, detail = "Complaint not found"
+       )
+
+   if result['status'] != "Pending":
+       cursor.close()
+       connection.close()
+
+       raise HTTPException(
+                  status_code= 400, detail = "Only Pending Complaint can be edited"
+              )
+
+   query = """
+          Update Complaints set title = %s, description = %s, category = %s 
+          where id = %s
+       """
+
+   values = (
+      data.title,
+      data.description,
+      data.category,
+      complaint_id
+   )
+
+   cursor.execute(query, values)
+   connection.commit()
+
+   cursor.close()
+   connection.close()
+
+   return {
+        "message": "Complaint Updated Successfully"
+    }
+       
+   
+
+  #  for complaint in complaints:
+  #     if complaint["id"] == complaint_id:
+
+  #        if complaint["status"] != "Pending":
+  #           raise HTTPException(
+  #              status_code=400,
+  #              detail = "Only Pending Complaint can be edited"
+  #           )
+
          
-         complaint["title"] = data.title
-         complaint["description"] = data.description
-         complaint["category"] = data.category
+         
+  #        complaint["title"] = data.title
+  #        complaint["description"] = data.description
+  #        complaint["category"] = data.category
 
-         return {
-            "message": "Complaint Update Successfully",
-            "complaint": complaint
-         }
-   raise HTTPException(status_code= 404, detail= "Complaint Not  Found")
+  #        return {
+  #           "message": "Complaint Update Successfully",
+  #           "complaint": complaint
+  #        }
+  #  raise HTTPException(status_code= 404, detail= "Complaint Not  Found")
 
 @app.put("/complaints/{complaint_id}/status")
 def update_status(complaint_id : int, data: ComplaintStatusUpdate):
 
-   for complaint in complaints:
-       if complaint["id"] == complaint_id:
-          complaint["status"] = data.status
+   connection = get_db_connection()
+   cursor = connection.cursor(dictionary = True)
 
-          return{
-             "message": "Status Update Successfully",
-             "complaint" : complaint
-          }
-   raise  HTTPException(
-      status_code= 404, 
-      detail = "Complaint Not Found"
-   )  
+   query = "select * from complaints where id = %s"
+   cursor.execute(query,(complaint_id,))
+
+   result = cursor.fetchone()
+
+   if result is None:
+      cursor.close()
+      connection.close()
+      raise HTTPException(
+            status_code=404,
+            detail="Complaint Not Found"
+        )
+
+   query = "Update complaints set status = %s where id = %s"
+   values = (data.status,
+             complaint_id)
+
+   cursor.execute(query,values)
+   connection.commit()
+
+   cursor.close()
+   connection.close()
+
+   return {
+        "message": "Status Updated Successfully",
+        "complaint_id": complaint_id,
+        "status": data.status
+    }
+
+
+          
+
+  #  for complaint in complaints:
+  #      if complaint["id"] == complaint_id:
+  #         complaint["status"] = data.status
+
+  #         return{
+  #            "message": "Status Update Successfully",
+  #            "complaint" : complaint
+  #         }
+  #  raise  HTTPException(
+  #     status_code= 404, 
+  #     detail = "Complaint Not Found"
+  #  )  
     
        
       
