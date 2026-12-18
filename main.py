@@ -133,18 +133,47 @@ def get_complaints(
 @app.delete("/removecomplaints/{complaint_id}")
 def delete_complaint(complaint_id: int):
 
-   for complaint in complaints:
-      if complaint['id'] == complaint_id:
-          complaints.remove(complaint)
+     connection = get_db_connection()
+     cursor = connection.cursor(dictionary = True)
 
-          return {
-            "message": "Complaint deleted Successfully"  
-          }
+     query = "Select * from complaints where id = %s"
+     cursor.execute(query,(complaint_id,))
+
+     result = cursor.fetchone()
+
+     if result is None:
+            cursor.close()
+            connection.close()
+            raise HTTPException(
+                status_code= 404, detail = "Complaint not found"
+            )
+
+     query = "Delete from complaints where id = %s"
+     cursor.execute(query,(complaint_id,))
+
+     connection.commit()
+
+     cursor.close()
+     connection.close()
+
+     return {
+         "message": "complaint deleted successfully"
+     }
 
 
-   raise HTTPException(
-       status_code= 404, detail = "Complaint not found"
-    )
+
+  #  for complaint in complaints:
+  #     if complaint['id'] == complaint_id:
+  #         complaints.remove(complaint)
+
+  #         return {
+  #           "message": "Complaint deleted Successfully"  
+  #         }
+
+
+  #  raise HTTPException(
+  #      status_code= 404, detail = "Complaint not found"
+  #   )
 
 @app.put("/editcpmplaints/{complaint_id}")
 def update_complaint(complaint_id: int, data: ComplaintUpdate):
