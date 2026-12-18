@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field , field_validator
+from pydantic import BaseModel, Field , field_validator, EmailStr
 from typing import Annotated, Literal, Optional, Literal
 
 class ComplaintCreate(BaseModel):
@@ -37,6 +37,15 @@ class ComplaintStatusUpdate(BaseModel):
       if val in allowed_status:
         return allowed_status[val]
 
-    return val   
+    return val  
+
+
+class UserRegister(BaseModel):
+     name: Annotated[str,Field(..., min_length=2, description= "Name of the Student")]
+     email:EmailStr
+     password:str = Field(min_length=8)
+    
+
+
 
 

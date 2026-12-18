@@ -1,7 +1,9 @@
 from fastapi import FastAPI ,HTTPException ,Query
-from schemas import ComplaintCreate , ComplaintUpdate, ComplaintStatusUpdate
+from schemas import ComplaintCreate , ComplaintUpdate, ComplaintStatusUpdate , UserRegister
 from typing import Annotated, Optional
 from database import get_db_connection
+from security import hash_password , create_access_token , verify_access_token
+
 
 app = FastAPI(
   title = 'Welcome Complaint Management System',
@@ -380,6 +382,80 @@ def admin_delete_complaint(complaint_id: int):
         "message": "Complaint deleted successfully by Admin",
         "complaint_id": complaint_id
     }
+
+# from security import hash_password, verify_password
+
+# hashed = hash_password("rahul1234")
+
+# print(hashed)
+# print(verify_password("rahul1234", hashed))
+# print(verify_password("wrong1234", hashed))
+
+
+#Registration end point
+
+@app.post("/register/")
+def register_student(user: UserRegister):
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    # Check whether email already exists
+    query = "SELECT * FROM users WHERE email = %s"
+    cursor.execute(query, (user.email,))
+    result = cursor.fetchone()
+
+    if result:
+        cursor.close()
+        connection.close()
+        raise HTTPException(
+            status_code=400,
+            detail="Email already registered"
+        )
+
+    # Hash password
+    hashed_password = hash_password(user.password)
+
+    # Insert student
+    query = """
+        INSERT INTO users (name, email, password_hash, role)
+        VALUES (%s, %s, %s, %s)
+    """
+
+    values = (
+        user.name,
+        user.email,
+        hashed_password,
+        "student"
+    )
+
+    cursor.execute(query, values)
+    connection.commit()
+
+    user_id = cursor.lastrowid
+
+    cursor.close()
+    connection.close()
+
+    return {
+        "message": "Student registered successfully",
+        "user_id": user_id
+    }
+
+
+token = create_access_token(1, "student")
+
+print(token)
+
+
+
+token = create_access_token(1, "student")
+
+print("Generated Token:", token)
+
+decoded_data = verify_access_token(token)
+
+print("Decoded Data:", decoded_data)
        
       
                             
