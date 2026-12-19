@@ -1,8 +1,9 @@
-from fastapi import FastAPI ,HTTPException ,Query
-from schemas import ComplaintCreate , ComplaintUpdate, ComplaintStatusUpdate , UserRegister
+from fastapi import FastAPI ,HTTPException ,Query , Depends
+from schemas import ComplaintCreate , ComplaintUpdate, ComplaintStatusUpdate , UserRegister , UserLogin
 from typing import Annotated, Optional
 from database import get_db_connection
-from security import hash_password , create_access_token , verify_access_token
+from security import hash_password , create_access_token , verify_access_token ,verify_password
+from fastapi.security import HTTPBearer , HTTPAuthorizationCredentials
 
 
 app = FastAPI(
@@ -456,6 +457,83 @@ print("Generated Token:", token)
 decoded_data = verify_access_token(token)
 
 print("Decoded Data:", decoded_data)
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme)
+):
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Token is missing"
+        )
+
+    token = credentials.credentials
+
+    payload = verify_access_token(token)
+
+    if payload is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token"
+        )
+
+    return payload
+
+
+
+@app.get("/test-auth/")
+def test_auth(
+    current_user: dict = Depends(get_current_user)
+):
+    return {
+        "message": "Authentication successful",
+        "user": current_user
+    }
+
+
+@app.post("/login/")
+def login_user(user: UserLogin):
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    query = "SELECT * FROM users WHERE email = %s"
+    cursor.execute(query, (user.email,))
+    result = cursor.fetchone()
+
+    if result is None:
+        cursor.close()
+        connection.close()
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
+
+    if not verify_password(user.password, result["password_hash"]):
+        cursor.close()
+        connection.close()
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
+
+    token = create_access_token(
+        user_id=result["id"],
+        role=result["role"]
+    )
+
+    cursor.close()
+    connection.close()
+
+    return {
+        "message": "Login successful",
+        "access_token": token,
+        "token_type": "bearer"
+    }
+
        
       
                             

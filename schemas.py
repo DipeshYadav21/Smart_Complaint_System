@@ -44,6 +44,16 @@ class UserRegister(BaseModel):
      name: Annotated[str,Field(..., min_length=2, description= "Name of the Student")]
      email:EmailStr
      password:str = Field(min_length=8)
+
+
+
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str = Field(
+        min_length=8,
+        
+        description="Enter your account password"
+    )
     
 
 
