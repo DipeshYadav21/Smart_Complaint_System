@@ -20,22 +20,63 @@ def home():
     "message": "Welcome to Smart Complaint Managemnt System"
   }
 
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme)
+):
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Token is missing"
+        )
+
+    token = credentials.credentials
+
+    payload = verify_access_token(token)
+
+    if payload is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token"
+        )
+
+    return payload
+
 @app.post("/create/")
-def create_complaint(complaint : ComplaintCreate):
+def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(get_current_user)):
 
 
   connection = get_db_connection()
-  cursor = connection.cursor()
+  cursor = connection.cursor(dictionary=True)
+
+      # Get student ID from JWT
+  user_id = int(current_user["sub"])
+
+    # Find student's name from users table
+  cursor.execute(
+        "SELECT name FROM users WHERE id = %s",
+        (user_id,)
+    )
+  user = cursor.fetchone()
+
+  if user is None:
+        cursor.close()
+        connection.close()
+        raise HTTPException(status_code=404, detail="User not found")
+
 
   query = """
      Insert Into complaints
-     (student_name, title, description, category) 
-     Values(%s, %s, %s, %s) 
+     ( student_name,user_id,title, description, category) 
+     Values(%s, %s, %s, %s, %s) 
 
    """
 
   values = (
-     complaint.student_name,
+     user["name"],
+     user_id,
      complaint.title,
      complaint.description,
      complaint.category
@@ -458,29 +499,7 @@ decoded_data = verify_access_token(token)
 
 print("Decoded Data:", decoded_data)
 
-bearer_scheme = HTTPBearer(auto_error=False)
 
-
-def get_current_user(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme)
-):
-    if credentials is None:
-        raise HTTPException(
-            status_code=401,
-            detail="Token is missing"
-        )
-
-    token = credentials.credentials
-
-    payload = verify_access_token(token)
-
-    if payload is None:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or expired token"
-        )
-
-    return payload
 
 
 

@@ -1,14 +1,22 @@
 from pydantic import BaseModel, Field , field_validator, EmailStr
 from typing import Annotated, Literal, Optional, Literal
+from enum import Enum
+
+
+class ComplaintCategory(str, Enum):
+    Technical = "Technical"
+    Maintenance = "Maintenance"
+    Academic = "Academic"
+    Other = "Other"
 
 class ComplaintCreate(BaseModel):
-  student_name: Annotated[str,Field(..., min_length=2, description= "Name of the Student")]
+
 
   title : Annotated[str,Field(..., min_length=4, description='Title of the Complaint')]
 
   description: Annotated[str, Field(...,min_length=4,description="Detail Complaint Description")]
 
-  category: Annotated[str, Field(...,min_length=1, description="category of the complaint")]
+  category: ComplaintCategory
 
   
 
