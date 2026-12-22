@@ -44,6 +44,17 @@ def get_current_user(
 
     return payload
 
+def get_current_admin(
+    current_user: dict = Depends(get_current_user)
+):
+    if current_user["role"] != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Only admin can access this resource"
+        )
+
+    return current_user
+
 @app.post("/create/")
 def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(get_current_user)):
 
@@ -150,7 +161,7 @@ def get_my_complaints(current_user: dict = Depends(get_current_user)):
 
 
 @app.get("/viewall")
-def get_all_complaints():
+def get_all_complaints(current_user : dict = Depends(get_current_admin)):
 
    connection = get_db_connection()
    cursor = connection.cursor(dictionary = True)
@@ -315,7 +326,7 @@ def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: di
   #  raise HTTPException(status_code= 404, detail= "Complaint Not  Found")
 
 @app.put("/complaints/{complaint_id}/status")
-def update_status(complaint_id : int, data: ComplaintStatusUpdate):
+def update_status(complaint_id : int, data: ComplaintStatusUpdate, current_user: dict = Depends(get_current_admin)):
 
    connection = get_db_connection()
    cursor = connection.cursor(dictionary = True)
@@ -418,7 +429,7 @@ def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get
 
 
 @app.delete("/admin/complaints/{complaint_id}")
-def admin_delete_complaint(complaint_id: int):
+def admin_delete_complaint(complaint_id: int ,     current_user: dict = Depends(get_current_admin)):
 
     connection = get_db_connection()
     cursor = connection.cursor(dictionary=True)
