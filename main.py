@@ -100,14 +100,16 @@ def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(g
   
 
 @app.get("/viewcomplaints/{complaint_id}")
-def get_complaints(complaint_id:int):
+def get_complaints(complaint_id:int,
+current_user: dict = Depends(get_current_user)):
 
    connection = get_db_connection()
 
    cursor = connection.cursor(dictionary=True)
+   user_id = int(current_user["sub"])
 
-   query = "Select * from complaints where id = %s"
-   cursor.execute(query,(complaint_id,))
+   query = "Select * from complaints where id = %s AND user_id = %s"
+   cursor.execute(query,(complaint_id, user_id))
 
    result = cursor.fetchone()
 
@@ -126,6 +128,25 @@ def get_complaints(complaint_id:int):
     )
 
    return result 
+
+@app.get("/mycomplaints")
+def get_my_complaints(current_user: dict = Depends(get_current_user)):
+
+    user_id = int(current_user["sub"])
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    query = "SELECT * FROM complaints WHERE user_id = %s"
+    cursor.execute(query,(user_id,))
+    result = cursor.fetchall()
+    cursor.close()
+    connection.close()
+    
+    return result
+
+
+
 
 
 @app.get("/viewall")
