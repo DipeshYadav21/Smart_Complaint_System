@@ -1,7 +1,7 @@
 from fastapi import FastAPI ,HTTPException ,Query , Depends
 from schemas import ComplaintCreate , ComplaintUpdate, ComplaintStatusUpdate , UserRegister , UserLogin
 from typing import Annotated, Optional
-from database import get_db_connection
+from database import get_db_connection , get_db
 from security import hash_password , create_access_token , verify_access_token ,verify_password
 from fastapi.security import HTTPBearer , HTTPAuthorizationCredentials
 
@@ -56,11 +56,10 @@ def get_current_admin(
     return current_user
 
 @app.post("/create/")
-def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(get_current_user)):
+def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(get_current_user), db = Depends(get_db)):
 
 
-  connection = get_db_connection()
-  cursor = connection.cursor(dictionary=True)
+  connection, cursor = db
 
       # Get student ID from JWT
   user_id = int(current_user["sub"])
@@ -73,8 +72,7 @@ def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(g
   user = cursor.fetchone()
 
   if user is None:
-        cursor.close()
-        connection.close()
+    
         raise HTTPException(status_code=404, detail="User not found")
 
 
@@ -99,9 +97,7 @@ def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(g
 
   complaint_id = cursor.lastrowid
 
-  cursor.close()
-  connection.close()
-
+  
   return {
      "message": "Complaint Created Successfully",
      "complaint_id": complaint_id
@@ -112,11 +108,9 @@ def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(g
 
 @app.get("/viewcomplaints/{complaint_id}")
 def get_complaints(complaint_id:int,
-current_user: dict = Depends(get_current_user)):
+current_user: dict = Depends(get_current_user), db = Depends(get_db)):
 
-   connection = get_db_connection()
-
-   cursor = connection.cursor(dictionary=True)
+   connection , cursor = db
    user_id = int(current_user["sub"])
 
    query = "Select * from complaints where id = %s AND user_id = %s"
@@ -124,8 +118,7 @@ current_user: dict = Depends(get_current_user)):
 
    result = cursor.fetchone()
 
-   cursor.close()
-   connection.close()
+  
 
   # for complaint in complaints :
   #   if complaint["id"] == complaint_id:
@@ -141,18 +134,18 @@ current_user: dict = Depends(get_current_user)):
    return result 
 
 @app.get("/mycomplaints")
-def get_my_complaints(current_user: dict = Depends(get_current_user)):
-
+def get_my_complaints(
+    current_user: dict = Depends(get_current_user),
+    db=Depends(get_db)
+):
     user_id = int(current_user["sub"])
-
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
+    connection, cursor = db
 
     query = "SELECT * FROM complaints WHERE user_id = %s"
     cursor.execute(query,(user_id,))
     result = cursor.fetchall()
-    cursor.close()
-    connection.close()
+    
+    
     
     return result
 
@@ -161,18 +154,16 @@ def get_my_complaints(current_user: dict = Depends(get_current_user)):
 
 
 @app.get("/viewall")
-def get_all_complaints(current_user : dict = Depends(get_current_admin)):
+def get_all_complaints(current_user : dict = Depends(get_current_admin), db = Depends(get_db) ):
 
-   connection = get_db_connection()
-   cursor = connection.cursor(dictionary = True)
+   connection, cursor = db
 
    query = "select * from complaints"
    cursor.execute(query)
 
    result = cursor.fetchall()
 
-   cursor.close()
-   connection.close()
+   
 
    return result
 
@@ -180,10 +171,9 @@ def get_all_complaints(current_user : dict = Depends(get_current_admin)):
 def get_complaints(
     category: Annotated[Optional[str], Query()] = None,
     status: Annotated[Optional[str], Query()] = None,
-     current_user: dict = Depends(get_current_user)
+     current_user: dict = Depends(get_current_user), db = Depends(get_db)
 ):
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
+    connection, cursor = db
 
     query = "SELECT * FROM complaints WHERE 1=1"
     values = []
@@ -204,8 +194,7 @@ def get_complaints(
 
     result = cursor.fetchall()
 
-    cursor.close()
-    connection.close()
+   
 
     return result
 
@@ -257,11 +246,10 @@ def get_complaints(
   #   )
 
 @app.put("/editcpmplaints/{complaint_id}")
-def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: dict = Depends(get_current_user)):
+def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: dict = Depends(get_current_user), db = Depends(get_db)):
    
    user_id = int(current_user["sub"])
-   connection = get_db_connection()
-   cursor = connection.cursor(dictionary = True)
+   connection, cursor = db
 
    query = "select status from complaints where id = %s AND user_id = %s"
    cursor.execute(query,(complaint_id,user_id))
@@ -269,15 +257,13 @@ def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: di
    result = cursor.fetchone()
 
    if result is None:
-       cursor.close()
-       connection.close()
+    
        raise HTTPException(
            status_code= 404, detail = "Complaint not found"
        )
 
    if result['status'] != "Pending":
-       cursor.close()
-       connection.close()
+       
 
        raise HTTPException(
                   status_code= 400, detail = "Only Pending Complaint can be edited"
@@ -300,8 +286,7 @@ def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: di
    cursor.execute(query, values)
    connection.commit()
 
-   cursor.close()
-   connection.close()
+   
 
    return {
         "message": "Complaint Updated Successfully"
@@ -331,10 +316,9 @@ def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: di
   #  raise HTTPException(status_code= 404, detail= "Complaint Not  Found")
 
 @app.put("/complaints/{complaint_id}/status")
-def update_status(complaint_id : int, data: ComplaintStatusUpdate, current_user: dict = Depends(get_current_admin)):
+def update_status(complaint_id : int, data: ComplaintStatusUpdate, current_user: dict = Depends(get_current_admin), db = Depends(get_db)):
 
-   connection = get_db_connection()
-   cursor = connection.cursor(dictionary = True)
+   connection, cursor = db
 
    query = "select * from complaints where id = %s"
    cursor.execute(query,(complaint_id,))
@@ -342,8 +326,7 @@ def update_status(complaint_id : int, data: ComplaintStatusUpdate, current_user:
    result = cursor.fetchone()
 
    if result is None:
-      cursor.close()
-      connection.close()
+     
       raise HTTPException(
             status_code=404,
             detail="Complaint Not Found"
@@ -356,8 +339,7 @@ def update_status(complaint_id : int, data: ComplaintStatusUpdate, current_user:
    cursor.execute(query,values)
    connection.commit()
 
-   cursor.close()
-   connection.close()
+   
 
    return {
         "message": "Status Updated Successfully",
@@ -383,12 +365,11 @@ def update_status(complaint_id : int, data: ComplaintStatusUpdate, current_user:
     
 
 @app.delete("/student/complaints/{complaint_id}")
-def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get_current_user)):
+def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get_current_user), db = Depends(get_db)):
 
     user_id = int(current_user["sub"])
 
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
+    connection, cursor = db
 
     # Check complaint ownership
     query = """
@@ -400,8 +381,7 @@ def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get
     result = cursor.fetchone()
 
     if result is None:
-        cursor.close()
-        connection.close()
+        
         raise HTTPException(
             status_code=404,
             detail="Complaint not found"
@@ -409,8 +389,7 @@ def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get
 
     # Check complaint status
     if result["status"] != "Pending":
-        cursor.close()
-        connection.close()
+       
         raise HTTPException(
             status_code=400,
             detail="Only Pending complaints can be deleted"
@@ -425,8 +404,7 @@ def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get
 
     connection.commit()
 
-    cursor.close()
-    connection.close()
+   
 
     return {
         "message": "Your complaint deleted successfully"
@@ -434,11 +412,11 @@ def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get
 
 
 @app.delete("/admin/complaints/{complaint_id}")
-def admin_delete_complaint(complaint_id: int ,     current_user: dict = Depends(get_current_admin)):
+def admin_delete_complaint(complaint_id: int ,     current_user: dict = Depends(get_current_admin), db = Depends(get_db)):
 
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
 
+    connection, cursor = db
+   
     # Check complaint exists
     query = "SELECT * FROM complaints WHERE id = %s"
     cursor.execute(query, (complaint_id,))
@@ -446,8 +424,7 @@ def admin_delete_complaint(complaint_id: int ,     current_user: dict = Depends(
     result = cursor.fetchone()
 
     if result is None:
-        cursor.close()
-        connection.close()
+        
         raise HTTPException(
             status_code=404,
             detail="Complaint not found"
@@ -459,8 +436,7 @@ def admin_delete_complaint(complaint_id: int ,     current_user: dict = Depends(
 
     connection.commit()
 
-    cursor.close()
-    connection.close()
+    
 
     return {
         "message": "Complaint deleted successfully by Admin",
@@ -479,10 +455,9 @@ def admin_delete_complaint(complaint_id: int ,     current_user: dict = Depends(
 #Registration end point
 
 @app.post("/register/")
-def register_student(user: UserRegister):
+def register_student(user: UserRegister, db = Depends(get_db)):
 
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
+    connection, cursor = db
 
     # Check whether email already exists
     query = "SELECT * FROM users WHERE email = %s"
@@ -490,8 +465,7 @@ def register_student(user: UserRegister):
     result = cursor.fetchone()
 
     if result:
-        cursor.close()
-        connection.close()
+        
         raise HTTPException(
             status_code=400,
             detail="Email already registered"
@@ -518,8 +492,7 @@ def register_student(user: UserRegister):
 
     user_id = cursor.lastrowid
 
-    cursor.close()
-    connection.close()
+    
 
     return {
         "message": "Student registered successfully",
@@ -556,26 +529,23 @@ def test_auth(
 
 
 @app.post("/login/")
-def login_user(user: UserLogin):
+def login_user(user: UserLogin, db = Depends(get_db)):
 
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
+    connection, cursor = db
 
     query = "SELECT * FROM users WHERE email = %s"
     cursor.execute(query, (user.email,))
     result = cursor.fetchone()
 
     if result is None:
-        cursor.close()
-        connection.close()
+        
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password"
         )
 
     if not verify_password(user.password, result["password_hash"]):
-        cursor.close()
-        connection.close()
+        
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password"
@@ -586,8 +556,7 @@ def login_user(user: UserLogin):
         role=result["role"]
     )
 
-    cursor.close()
-    connection.close()
+    
 
     return {
         "message": "Login successful",

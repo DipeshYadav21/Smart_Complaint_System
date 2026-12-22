@@ -12,6 +12,22 @@ def get_db_connection():
         database=os.getenv("DB_NAME")
     )
 
+def get_db():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        yield connection, cursor
+
+    finally:
+        if cursor:
+            cursor.close()
+
+        if connection and connection.is_connected():
+            connection.close()
 
 # connection = get_db_connection()
 
