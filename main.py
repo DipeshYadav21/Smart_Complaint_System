@@ -179,13 +179,18 @@ def get_all_complaints(current_user : dict = Depends(get_current_admin)):
 @app.get("/viewcomplaintsCategory/")
 def get_complaints(
     category: Annotated[Optional[str], Query()] = None,
-    status: Annotated[Optional[str], Query()] = None
+    status: Annotated[Optional[str], Query()] = None,
+     current_user: dict = Depends(get_current_user)
 ):
     connection = get_db_connection()
     cursor = connection.cursor(dictionary=True)
 
     query = "SELECT * FROM complaints WHERE 1=1"
     values = []
+
+    if current_user["role"] == "student":
+       query += " AND user_id = %s"
+       values.append(int(current_user["sub"]))
 
     if category:
         query += " AND LOWER(category) = LOWER(%s)"
