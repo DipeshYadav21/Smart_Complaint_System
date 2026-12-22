@@ -241,13 +241,14 @@ def get_complaints(
   #   )
 
 @app.put("/editcpmplaints/{complaint_id}")
-def update_complaint(complaint_id: int, data: ComplaintUpdate):
-
+def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: dict = Depends(get_current_user)):
+   
+   user_id = int(current_user["sub"])
    connection = get_db_connection()
    cursor = connection.cursor(dictionary = True)
 
-   query = "select status from complaints where id = %s"
-   cursor.execute(query,(complaint_id,))
+   query = "select status from complaints where id = %s AND user_id = %s"
+   cursor.execute(query,(complaint_id,user_id))
 
    result = cursor.fetchone()
 
@@ -268,14 +269,16 @@ def update_complaint(complaint_id: int, data: ComplaintUpdate):
 
    query = """
           Update Complaints set title = %s, description = %s, category = %s 
-          where id = %s
+          where id = %s AND
+          user_id = %s
        """
 
    values = (
       data.title,
       data.description,
       data.category,
-      complaint_id
+      complaint_id,
+      user_id
    )
 
    cursor.execute(query, values)
@@ -364,7 +367,9 @@ def update_status(complaint_id : int, data: ComplaintStatusUpdate):
     
 
 @app.delete("/student/complaints/{complaint_id}")
-def student_delete_complaint(complaint_id: int, student_name: str):
+def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get_current_user)):
+
+    user_id = int(current_user["sub"])
 
     connection = get_db_connection()
     cursor = connection.cursor(dictionary=True)
@@ -372,9 +377,9 @@ def student_delete_complaint(complaint_id: int, student_name: str):
     # Check complaint ownership
     query = """
         SELECT * FROM complaints
-        WHERE id = %s AND student_name = %s
+        WHERE id = %s AND user_id = %s
     """
-    cursor.execute(query, (complaint_id, student_name))
+    cursor.execute(query, (complaint_id, user_id))
 
     result = cursor.fetchone()
 
@@ -398,9 +403,9 @@ def student_delete_complaint(complaint_id: int, student_name: str):
     # Delete complaint
     query = """
         DELETE FROM complaints
-        WHERE id = %s AND student_name = %s
+        WHERE id = %s AND user_id = %s
     """
-    cursor.execute(query, (complaint_id, student_name))
+    cursor.execute(query, (complaint_id, user_id))
 
     connection.commit()
 
