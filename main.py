@@ -1,7 +1,7 @@
 from fastapi import FastAPI ,HTTPException ,Query , Depends
 from schemas import ComplaintCreate , ComplaintUpdate, ComplaintStatusUpdate , UserRegister , UserLogin
 from typing import Annotated, Optional
-from database import get_db_connection , get_db
+from database import  get_db
 from security import hash_password , create_access_token , verify_access_token ,verify_password
 from fastapi.security import HTTPBearer , HTTPAuthorizationCredentials
 
@@ -60,49 +60,55 @@ def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(g
 
 
   connection, cursor = db
+  connection.start_transaction()
+
+  try:
 
       # Get student ID from JWT
-  user_id = int(current_user["sub"])
+        user_id = int(current_user["sub"])
 
     # Find student's name from users table
-  cursor.execute(
+        cursor.execute(
         "SELECT name FROM users WHERE id = %s",
         (user_id,)
-    )
-  user = cursor.fetchone()
+      )
+        user = cursor.fetchone()
 
-  if user is None:
+        if user is None:
     
-        raise HTTPException(status_code=404, detail="User not found")
+          raise HTTPException(status_code=404, detail="User not found")
 
 
-  query = """
-     Insert Into complaints
-     ( student_name,user_id,title, description, category) 
-     Values(%s, %s, %s, %s, %s) 
+        query = """
+          Insert Into complaints
+          ( student_name,user_id,title, description, category) 
+           Values(%s, %s, %s, %s, %s) 
 
-   """
+          """
 
-  values = (
-     user["name"],
-     user_id,
-     complaint.title,
-     complaint.description,
-     complaint.category
+        values = (
+           user["name"],
+           user_id,
+          complaint.title,
+          complaint.description,
+          complaint.category
      
-  )
+    )
 
-  cursor.execute(query, values)
-  connection.commit()
-
-  complaint_id = cursor.lastrowid
-
+        cursor.execute(query, values)
   
-  return {
-     "message": "Complaint Created Successfully",
-     "complaint_id": complaint_id
 
-  }
+        complaint_id = cursor.lastrowid
+        connection.commit()
+  
+        return {
+             "message": "Complaint Created Successfully",
+              "complaint_id": complaint_id
+
+         }
+  except Exception:
+      connection.rollback()
+      raise
      
   
 
@@ -251,46 +257,52 @@ def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: di
    user_id = int(current_user["sub"])
    connection, cursor = db
 
-   query = "select status from complaints where id = %s AND user_id = %s"
-   cursor.execute(query,(complaint_id,user_id))
+   connection.start_transaction()
+   try:
+       query = "select status from complaints where id = %s AND user_id = %s"
+       cursor.execute(query,(complaint_id,user_id))
 
-   result = cursor.fetchone()
+       result = cursor.fetchone()
 
-   if result is None:
+       if result is None:
     
-       raise HTTPException(
+          raise HTTPException(
            status_code= 404, detail = "Complaint not found"
-       )
+         )
 
-   if result['status'] != "Pending":
+       if result['status'] != "Pending":
        
 
-       raise HTTPException(
+           raise HTTPException(
                   status_code= 400, detail = "Only Pending Complaint can be edited"
               )
 
-   query = """
+       query = """
           Update Complaints set title = %s, description = %s, category = %s 
           where id = %s AND
           user_id = %s
        """
 
-   values = (
-      data.title,
-      data.description,
-      data.category,
-      complaint_id,
-      user_id
-   )
+       values = (
+           data.title,
+           data.description,
+          data.category,
+          complaint_id,
+          user_id
+      )
 
-   cursor.execute(query, values)
-   connection.commit()
+       cursor.execute(query, values)
+       connection.commit()
 
    
 
-   return {
+       return {
         "message": "Complaint Updated Successfully"
-    }
+       }
+   except Exception:
+     connection.rollback()
+     raise 
+      
        
    
 
@@ -319,33 +331,40 @@ def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: di
 def update_status(complaint_id : int, data: ComplaintStatusUpdate, current_user: dict = Depends(get_current_admin), db = Depends(get_db)):
 
    connection, cursor = db
+   connection.start_transaction()
 
-   query = "select * from complaints where id = %s"
-   cursor.execute(query,(complaint_id,))
+   try:
 
-   result = cursor.fetchone()
+       query = "select * from complaints where id = %s"
+       cursor.execute(query,(complaint_id,))
 
-   if result is None:
+       result = cursor.fetchone()
+
+       if result is None:
      
-      raise HTTPException(
-            status_code=404,
-            detail="Complaint Not Found"
-        )
+          raise HTTPException(
+             status_code=404,
+             detail="Complaint Not Found"
+         )
 
-   query = "Update complaints set status = %s where id = %s"
-   values = (data.status,
+       query = "Update complaints set status = %s where id = %s"
+       values = (data.status,
              complaint_id)
 
-   cursor.execute(query,values)
-   connection.commit()
+       cursor.execute(query,values)
+       connection.commit()
 
    
 
-   return {
-        "message": "Status Updated Successfully",
-        "complaint_id": complaint_id,
-        "status": data.status
-    }
+       return {
+          "message": "Status Updated Successfully",
+          "complaint_id": complaint_id,
+           "status": data.status
+       }
+   except Exception:
+       connection.rollback()
+       raise
+   
 
 
           
@@ -371,77 +390,89 @@ def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get
 
     connection, cursor = db
 
+    connection.start_transaction()
+
+    try:
+
     # Check complaint ownership
-    query = """
-        SELECT * FROM complaints
-        WHERE id = %s AND user_id = %s
-    """
-    cursor.execute(query, (complaint_id, user_id))
+          query = """
+               SELECT * FROM complaints
+               WHERE id = %s AND user_id = %s
+             """
+          cursor.execute(query, (complaint_id, user_id))
 
-    result = cursor.fetchone()
+          result = cursor.fetchone()
 
-    if result is None:
+          if result is None:
         
-        raise HTTPException(
-            status_code=404,
-            detail="Complaint not found"
-        )
+              raise HTTPException(
+                status_code=404,
+               detail="Complaint not found"
+          )
 
     # Check complaint status
-    if result["status"] != "Pending":
+          if result["status"] != "Pending":
        
-        raise HTTPException(
-            status_code=400,
-            detail="Only Pending complaints can be deleted"
-        )
+            raise HTTPException(
+               status_code=400,
+               detail="Only Pending complaints can be deleted"
+         )
 
-    # Delete complaint
-    query = """
-        DELETE FROM complaints
-        WHERE id = %s AND user_id = %s
-    """
-    cursor.execute(query, (complaint_id, user_id))
+        # Delete complaint
+          query = """
+               DELETE FROM complaints
+              WHERE id = %s AND user_id = %s
+           """
+          cursor.execute(query, (complaint_id, user_id))
 
-    connection.commit()
+          connection.commit()
 
    
 
-    return {
-        "message": "Your complaint deleted successfully"
-    }
-
+          return {
+                 "message": "Your complaint deleted successfully"
+             }
+    except Exception:
+         connection.rollback()
+         raise
 
 @app.delete("/admin/complaints/{complaint_id}")
 def admin_delete_complaint(complaint_id: int ,     current_user: dict = Depends(get_current_admin), db = Depends(get_db)):
 
 
     connection, cursor = db
-   
+    connection.start_transaction()
+
+    
+    try:
     # Check complaint exists
-    query = "SELECT * FROM complaints WHERE id = %s"
-    cursor.execute(query, (complaint_id,))
+        query = "SELECT * FROM complaints WHERE id = %s"
+        cursor.execute(query, (complaint_id,))
 
-    result = cursor.fetchone()
+        result = cursor.fetchone()
 
-    if result is None:
+        if result is None:
         
-        raise HTTPException(
+          raise HTTPException(
             status_code=404,
             detail="Complaint not found"
         )
 
     # Delete complaint
-    query = "DELETE FROM complaints WHERE id = %s"
-    cursor.execute(query, (complaint_id,))
+        query = "DELETE FROM complaints WHERE id = %s"
+        cursor.execute(query, (complaint_id,))
 
-    connection.commit()
+        connection.commit()
 
     
 
-    return {
-        "message": "Complaint deleted successfully by Admin",
-        "complaint_id": complaint_id
-    }
+        return {
+          "message": "Complaint deleted successfully by Admin",
+           "complaint_id": complaint_id
+        }
+    except Exception:
+        connection.rollback()
+        raise
 
 # from security import hash_password, verify_password
 
@@ -458,46 +489,55 @@ def admin_delete_complaint(complaint_id: int ,     current_user: dict = Depends(
 def register_student(user: UserRegister, db = Depends(get_db)):
 
     connection, cursor = db
+    connection.start_transaction()
+
+
+    try:
 
     # Check whether email already exists
-    query = "SELECT * FROM users WHERE email = %s"
-    cursor.execute(query, (user.email,))
-    result = cursor.fetchone()
+       query = "SELECT * FROM users WHERE email = %s"
+       cursor.execute(query, (user.email,))
+       result = cursor.fetchone()
 
-    if result:
+       if result:
         
-        raise HTTPException(
+         raise HTTPException(
             status_code=400,
             detail="Email already registered"
         )
 
     # Hash password
-    hashed_password = hash_password(user.password)
+       hashed_password = hash_password(user.password)
 
     # Insert student
-    query = """
-        INSERT INTO users (name, email, password_hash, role)
-        VALUES (%s, %s, %s, %s)
+       query = """
+         INSERT INTO users (name, email, password_hash, role)
+         VALUES (%s, %s, %s, %s)
     """
 
-    values = (
-        user.name,
-        user.email,
-        hashed_password,
-        "student"
-    )
+       values = (
+          user.name,
+          user.email,
+          hashed_password,
+          "student"
+       )
 
-    cursor.execute(query, values)
-    connection.commit()
+       cursor.execute(query, values)
+       connection.commit()
 
-    user_id = cursor.lastrowid
+       user_id = cursor.lastrowid
 
     
 
-    return {
+       return {
         "message": "Student registered successfully",
         "user_id": user_id
-    }
+      }
+
+
+    except Exception:
+     connection.rollback()
+     raise
 
 
 token = create_access_token(1, "student")
