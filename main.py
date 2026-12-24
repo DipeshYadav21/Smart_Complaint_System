@@ -4,6 +4,7 @@ from typing import Annotated, Optional
 from database import  get_db
 from security import hash_password , create_access_token , verify_access_token ,verify_password
 from fastapi.security import HTTPBearer , HTTPAuthorizationCredentials
+import math
 
 
 app = FastAPI(
@@ -141,68 +142,137 @@ current_user: dict = Depends(get_current_user), db = Depends(get_db)):
 
 @app.get("/mycomplaints")
 def get_my_complaints(
+    page: int = Query(1,ge=1),
+    limit: int = Query(5,ge=1,le=100),
     current_user: dict = Depends(get_current_user),
     db=Depends(get_db)
 ):
     user_id = int(current_user["sub"])
     connection, cursor = db
 
-    query = "SELECT * FROM complaints WHERE user_id = %s"
-    cursor.execute(query,(user_id,))
+    offset = (page -1) * limit
+
+    query = "SELECT * FROM complaints WHERE user_id = %s order by id limit %s offset %s"
+    cursor.execute(query,(user_id,limit, offset))
     result = cursor.fetchall()
+
+    count_query = """
+    SELECT COUNT(*) AS total
+    FROM complaints
+    WHERE user_id = %s
+"""
+
+    cursor.execute(count_query, (user_id,))
+    total_records = cursor.fetchone()["total"]
+    total_pages = math.ceil(total_records / limit)
     
     
     
-    return result
+    return {
+            "page": page,
+            "limit": limit,
+            "total_records": total_records,
+            "total_pages": total_pages,
+            "complaints": result
+        
+    }
+    
+    
+    
 
 
 
 
 
 @app.get("/viewall")
-def get_all_complaints(current_user : dict = Depends(get_current_admin), db = Depends(get_db) ):
+def get_all_complaints(
+    page: int =Query(1,ge=1),
+    limit: int =Query(5,ge=1,le=100),
+    current_user : dict = Depends(get_current_admin), db = Depends(get_db) ):
 
-   connection, cursor = db
+   _, cursor = db
 
-   query = "select * from complaints"
-   cursor.execute(query)
+   count_query = "Select count(*) as total from complaints"
+   cursor.execute(count_query)
+   total_records = cursor.fetchone()["total"]
+   total_pages = math.ceil(total_records / limit)
+   
+
+   offset = (page -1) * limit
+
+   query = "select * from complaints order by id Limit %s offset %s"
+   cursor.execute(query,(limit, offset))
 
    result = cursor.fetchall()
+   
 
    
 
-   return result
+   return {
+    "page": page,
+    "limit": limit,
+    "total_records": total_records,
+    "total_pages": total_pages,
+    "complaints": result
+}
+
 
 @app.get("/viewcomplaintsCategory/")
 def get_complaints(
+    page: int = Query(1, ge=1),
+    limit: int = Query(5, ge=1, le=100),
     category: Annotated[Optional[str], Query()] = None,
     status: Annotated[Optional[str], Query()] = None,
-     current_user: dict = Depends(get_current_user), db = Depends(get_db)
+    current_user: dict = Depends(get_current_user),
+    db=Depends(get_db)
 ):
-    connection, cursor = db
+    _, cursor = db
 
-    query = "SELECT * FROM complaints WHERE 1=1"
+    offset = (page - 1) * limit
+
+    # Build common filters
+    conditions = " WHERE 1=1"
     values = []
 
     if current_user["role"] == "student":
-       query += " AND user_id = %s"
-       values.append(int(current_user["sub"]))
+        conditions += " AND user_id = %s"
+        values.append(int(current_user["sub"]))
 
     if category:
-        query += " AND LOWER(category) = LOWER(%s)"
+        conditions += " AND LOWER(category) = LOWER(%s)"
         values.append(category)
 
     if status:
-        query += " AND LOWER(status) = LOWER(%s)"
+        conditions += " AND LOWER(status) = LOWER(%s)"
         values.append(status)
 
-    cursor.execute(query, tuple(values))
+    # Count total matching complaints
+    count_query = "SELECT COUNT(*) AS total FROM complaints" + conditions
 
+    cursor.execute(count_query, tuple(values))
+    total_records = cursor.fetchone()["total"]
+
+    # Calculate total pages
+    total_pages = math.ceil(total_records / limit)
+
+    # Fetch paginated complaints
+    query = "SELECT * FROM complaints" + conditions
+    query += " ORDER BY id LIMIT %s OFFSET %s"
+
+    pagination_values = values.copy()
+    pagination_values.extend([limit, offset])
+
+    cursor.execute(query, tuple(pagination_values))
     result = cursor.fetchall()
 
-   
+    return {
+        "page": page,
+        "limit": limit,
+        "total_records": total_records,
+        "total_pages": total_pages,
+        "complaints": result
+    }
 
-    return result
 
 
 
