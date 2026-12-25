@@ -1,5 +1,5 @@
 from fastapi import FastAPI ,HTTPException ,Query , Depends
-from schemas import ComplaintCreate , ComplaintUpdate, ComplaintStatusUpdate , UserRegister , UserLogin
+from schemas import ComplaintCreate , ComplaintUpdate, ComplaintStatusUpdate , UserRegister , UserLogin , LoginResponse , RegisterResponse , ComplaintCreateResponse , ComplaintResponse , ComplaintListResponse , ComplaintUpdateResponse , ComplaintDeleteResponse , AdminDeleteResponse , AdminStatusUpdateResponse
 from typing import Annotated, Optional
 from database import  get_db
 from security import hash_password , create_access_token , verify_access_token ,verify_password
@@ -56,7 +56,7 @@ def get_current_admin(
 
     return current_user
 
-@app.post("/create/")
+@app.post("/create/", response_model=ComplaintCreateResponse)
 def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(get_current_user), db = Depends(get_db)):
 
 
@@ -113,7 +113,7 @@ def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(g
      
   
 
-@app.get("/viewcomplaints/{complaint_id}")
+@app.get("/viewcomplaints/{complaint_id}",response_model=ComplaintListResponse)
 def get_complaints(complaint_id:int,
 current_user: dict = Depends(get_current_user), db = Depends(get_db)):
 
@@ -140,7 +140,7 @@ current_user: dict = Depends(get_current_user), db = Depends(get_db)):
 
    return result 
 
-@app.get("/mycomplaints")
+@app.get("/mycomplaints", response_model=ComplaintListResponse)
 def get_my_complaints(
     page: int = Query(1,ge=1),
     limit: int = Query(5,ge=1,le=100),
@@ -150,11 +150,8 @@ def get_my_complaints(
     user_id = int(current_user["sub"])
     connection, cursor = db
 
-    offset = (page -1) * limit
-
-    query = "SELECT * FROM complaints WHERE user_id = %s order by id limit %s offset %s"
-    cursor.execute(query,(user_id,limit, offset))
-    result = cursor.fetchall()
+    
+   
 
     count_query = """
     SELECT COUNT(*) AS total
@@ -165,6 +162,18 @@ def get_my_complaints(
     cursor.execute(count_query, (user_id,))
     total_records = cursor.fetchone()["total"]
     total_pages = math.ceil(total_records / limit)
+
+    if total_records > 0 and page > total_pages:
+         raise HTTPException(
+            status_code=404,
+            detail=f"Page not found. Total pages available: {total_pages}"
+        )
+    offset = (page -1) * limit
+    query = "SELECT * FROM complaints WHERE user_id = %s order by id limit %s offset %s"
+    cursor.execute(query,(user_id,limit, offset))
+    result = cursor.fetchall()
+    
+
     
     
     
@@ -184,7 +193,7 @@ def get_my_complaints(
 
 
 
-@app.get("/viewall")
+@app.get("/viewall",response_model=ComplaintListResponse)
 def get_all_complaints(
     page: int =Query(1,ge=1),
     limit: int =Query(5,ge=1,le=100),
@@ -196,6 +205,13 @@ def get_all_complaints(
    cursor.execute(count_query)
    total_records = cursor.fetchone()["total"]
    total_pages = math.ceil(total_records / limit)
+
+   if total_records > 0 and page > total_pages:
+    raise HTTPException(
+        status_code=404,
+        detail=f"Page not found. Total pages available: {total_pages}"
+    )
+
    
 
    offset = (page -1) * limit
@@ -217,7 +233,7 @@ def get_all_complaints(
 }
 
 
-@app.get("/viewcomplaintsCategory/")
+@app.get("/viewcomplaintsCategory/",response_model=ComplaintListResponse)
 def get_complaints(
     page: int = Query(1, ge=1),
     limit: int = Query(5, ge=1, le=100),
@@ -254,6 +270,14 @@ def get_complaints(
 
     # Calculate total pages
     total_pages = math.ceil(total_records / limit)
+
+    # Validate requested page
+    if total_records > 0 and page > total_pages:
+     raise HTTPException(
+        status_code=404,
+        detail=f"Page not found. Total pages available: {total_pages}"
+    )
+
 
     # Fetch paginated complaints
     query = "SELECT * FROM complaints" + conditions
@@ -321,7 +345,7 @@ def get_complaints(
   #      status_code= 404, detail = "Complaint not found"
   #   )
 
-@app.put("/editcpmplaints/{complaint_id}")
+@app.put("/editcpmplaints/{complaint_id}", response_model=ComplaintUpdateResponse)
 def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: dict = Depends(get_current_user), db = Depends(get_db)):
    
    user_id = int(current_user["sub"])
@@ -397,7 +421,7 @@ def update_complaint(complaint_id: int, data: ComplaintUpdate,  current_user: di
   #        }
   #  raise HTTPException(status_code= 404, detail= "Complaint Not  Found")
 
-@app.put("/complaints/{complaint_id}/status")
+@app.put("/complaints/{complaint_id}/status", response_model=AdminStatusUpdateResponse)
 def update_status(complaint_id : int, data: ComplaintStatusUpdate, current_user: dict = Depends(get_current_admin), db = Depends(get_db)):
 
    connection, cursor = db
@@ -453,7 +477,7 @@ def update_status(complaint_id : int, data: ComplaintStatusUpdate, current_user:
   #  )  
     
 
-@app.delete("/student/complaints/{complaint_id}")
+@app.delete("/student/complaints/{complaint_id}",response_model=ComplaintDeleteResponse)
 def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get_current_user), db = Depends(get_db)):
 
     user_id = int(current_user["sub"])
@@ -506,7 +530,7 @@ def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get
          connection.rollback()
          raise
 
-@app.delete("/admin/complaints/{complaint_id}")
+@app.delete("/admin/complaints/{complaint_id}", response_model=AdminDeleteResponse)
 def admin_delete_complaint(complaint_id: int ,     current_user: dict = Depends(get_current_admin), db = Depends(get_db)):
 
 
@@ -555,7 +579,7 @@ def admin_delete_complaint(complaint_id: int ,     current_user: dict = Depends(
 
 #Registration end point
 
-@app.post("/register/")
+@app.post("/register/", response_model=RegisterResponse)
 def register_student(user: UserRegister, db = Depends(get_db)):
 
     connection, cursor = db
@@ -638,7 +662,7 @@ def test_auth(
     }
 
 
-@app.post("/login/")
+@app.post("/login/", response_model=LoginResponse)
 def login_user(user: UserLogin, db = Depends(get_db)):
 
     connection, cursor = db

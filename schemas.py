@@ -62,7 +62,55 @@ class UserLogin(BaseModel):
         
         description="Enter your account password"
     )
-    
+
+class LoginResponse(BaseModel):
+    message: str
+    access_token: str
+    token_type: str
+
+
+
+class RegisterResponse(BaseModel):
+   message: str
+   user_id: int
+
+class ComplaintCreateResponse(BaseModel):
+    message: str
+    complaint_id: int
+
+
+class ComplaintResponse(BaseModel):
+    id: int
+    student_name: str
+    title: str
+    description: str
+    category: str
+    status: str
+
+
+class ComplaintListResponse(BaseModel):
+    page: int
+    limit: int
+    total_records: int
+    total_pages: int
+    complaints: list[ComplaintResponse]
+
+
+
+class ComplaintUpdateResponse(BaseModel):
+    message: str
+
+class ComplaintDeleteResponse(BaseModel):
+     message: str 
+     complaint_id : int  
+
+
+class AdminStatusUpdateResponse(BaseModel):
+    message: str
+
+class AdminDeleteResponse(BaseModel):
+    message: str
+    complaint_id: int
 
 
 
