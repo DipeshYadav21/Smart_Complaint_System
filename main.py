@@ -113,7 +113,7 @@ def create_complaint(complaint : ComplaintCreate, current_user: dict = Depends(g
      
   
 
-@app.get("/viewcomplaints/{complaint_id}",response_model=ComplaintListResponse)
+@app.get("/viewcomplaints/{complaint_id}",response_model=ComplaintResponse)
 def get_complaints(complaint_id:int,
 current_user: dict = Depends(get_current_user), db = Depends(get_db)):
 
@@ -524,7 +524,8 @@ def student_delete_complaint(complaint_id: int, current_user: dict = Depends(get
    
 
           return {
-                 "message": "Your complaint deleted successfully"
+                 "message": "Your complaint deleted successfully",
+                "complaint_id": complaint_id
              }
     except Exception:
          connection.rollback()

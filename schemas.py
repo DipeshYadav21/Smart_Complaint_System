@@ -38,7 +38,7 @@ class ComplaintStatusUpdate(BaseModel):
 
       allowed_status = {
          "pending": "Pending",
-         "In progress": "In Progress",
+         "in progress": "In Progress",
          "resolved": "Resolved"
       }
 
