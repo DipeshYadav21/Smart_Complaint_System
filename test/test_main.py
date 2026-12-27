@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 import os
+import uuid
 from dotenv import load_dotenv
 from dotenv import load_dotenv
 
@@ -35,7 +36,7 @@ def test_login_invalid_credentials():
     )
 
     assert response.status_code == 401
-    assert response.json()["detail"] == "Invalid email or password"
+    assert response.json()["message"] == "Invalid email or password"
 
 login_response = client.post(
     "/login/",
@@ -397,7 +398,7 @@ def test_student_cannot_update_resolved_complaint():
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Only Pending Complaint can be edited"
+    assert response.json()["message"] == "Only Pending Complaint can be edited"
 
 
 def test_student_can_delete_own_pending_complaint():

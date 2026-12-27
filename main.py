@@ -1,16 +1,93 @@
-from fastapi import FastAPI ,HTTPException ,Query , Depends
+from fastapi import FastAPI ,HTTPException ,Query , Depends , Request 
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 from schemas import ComplaintCreate , ComplaintUpdate, ComplaintStatusUpdate , UserRegister , UserLogin , LoginResponse , RegisterResponse , ComplaintCreateResponse , ComplaintResponse , ComplaintListResponse , ComplaintUpdateResponse , ComplaintDeleteResponse , AdminDeleteResponse , AdminStatusUpdateResponse
 from typing import Annotated, Optional
 from database import  get_db
 from security import hash_password , create_access_token , verify_access_token ,verify_password
 from fastapi.security import HTTPBearer , HTTPAuthorizationCredentials
 import math
+import logging
+
+logging.basicConfig(
+    filename="app.log",
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger(__name__)
+logger.info("Smart Complaint System started")
 
 
 app = FastAPI(
   title = 'Welcome Complaint Management System',
   description = "Api for managing college and hostel complaints" )
- 
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled exception occurred")
+    return JSONResponse(
+        status_code=500,
+        content={
+            "success": False,
+            "message": "Internal Server Error",
+            "error_code": 500
+        }
+    )
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+
+
+    logger.warning(
+        "Validation Error on %s: %s",
+        request.url.path,
+        exc.errors()
+    )
+
+    return JSONResponse(
+        status_code=422,
+        content={
+            "success": False,
+            "message": "Validation Error",
+            "error_code": 422,
+            "details": exc.errors()
+        }
+    )
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+
+
+    logger.warning(
+        "HTTP Error %s on %s: %s",
+        exc.status_code,
+        request.url.path,
+        exc.detail
+    )
+
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "success": False,
+            "message": exc.detail,
+            "error_code": exc.status_code
+        }
+    )
+
+
   
 #Temporary Storage
 complaints = []
@@ -696,7 +773,8 @@ def login_user(user: UserLogin, db = Depends(get_db)):
     return {
         "message": "Login successful",
         "access_token": token,
-        "token_type": "bearer"
+        "token_type": "bearer",
+        "role": result["role"]
     }
 
        
