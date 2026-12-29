@@ -65,6 +65,38 @@ function StudentDashboard() {
     }
   };
 
+  const handleDelete = async (complaintId) => {
+  const confirmDelete = window.confirm(
+    "Are you sure you want to delete this complaint?"
+  );
+
+  if (!confirmDelete) return;
+
+  try {
+    const token = localStorage.getItem("access_token");
+
+    await axios.delete(
+      `http://127.0.0.1:8000/student/complaints/${complaintId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    alert("Complaint deleted successfully!");
+
+    fetchComplaints();
+
+  } catch (err) {
+    alert(
+      err.response?.data?.detail ||
+      err.response?.data?.message ||
+      "Failed to delete complaint."
+    );
+  }
+};
+
   useEffect(() => {
     fetchComplaints();
   }, [page]);
@@ -212,73 +244,80 @@ function StudentDashboard() {
           ) : (
             <div className="overflow-x-auto">
 
-              <table className="w-full text-left">
+             <table className="w-full text-left">
+  <thead className="bg-slate-50 text-slate-500 text-sm">
+    <tr>
+      <th className="px-6 py-4">ID</th>
+      <th className="px-6 py-4">Title</th>
+      <th className="px-6 py-4">Category</th>
+      <th className="px-6 py-4">Status</th>
+      <th className="px-6 py-4">Action</th>
+    </tr>
+  </thead>
 
-                <thead className="bg-slate-50 text-slate-500 text-sm">
-                  <tr>
-                    <th className="px-6 py-4">ID</th>
-                    <th className="px-6 py-4">Title</th>
-                    <th className="px-6 py-4">Category</th>
-                    <th className="px-6 py-4">Status</th>
-                  </tr>
-                </thead>
+  <tbody className="divide-y divide-slate-100">
+    {complaints.map((item) => (
+      <tr key={item.id} className="hover:bg-slate-50">
 
-                <tbody className="divide-y divide-slate-100">
+        <td className="px-6 py-4 text-slate-600">
+          #{item.id}
+        </td>
 
-                  {complaints.map((item) => (
-                    <tr key={item.id} className="hover:bg-slate-50">
+        <td className="px-6 py-4 font-medium">
+          <button
+            onClick={() =>
+              navigate(`/student/complaints/${item.id}`)
+            }
+            className="text-blue-600 hover:underline"
+          >
+            {item.title}
+          </button>
+        </td>
 
-                      <td className="px-6 py-4 text-slate-600">
-                        #{item.id}
-                      </td>
-                      
-<td className="px-6 py-4 text-slate-600">
-  #{item.id}
+        <td className="px-6 py-4 text-slate-600">
+          {item.category}
+        </td>
+
+        <td className="px-6 py-4">
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusStyle(item.status)}`}
+          >
+            {item.status}
+          </span>
+        </td>
+
+        <td className="px-6 py-4">
+  {item.status === "Pending" ? (
+    <div className="flex items-center gap-3">
+
+      <button
+        onClick={() =>
+          navigate(`/student/complaints/${item.id}/edit`)
+        }
+        className="text-blue-600 hover:text-blue-800 font-medium"
+      >
+        Edit
+      </button>
+
+      <button
+        onClick={() => handleDelete(item.id)}
+        className="text-red-600 hover:text-red-800 font-medium"
+      >
+        Delete
+      </button>
+
+    </div>
+  ) : (
+    <span className="text-slate-400 text-sm">
+      Not Editable
+    </span>
+  )}
 </td>
 
-<td className="px-6 py-4 font-medium">
-  <button
-    onClick={() =>
-      navigate(`/student/complaints/${item.id}`)
-    }
-    className="text-blue-600 hover:underline"
-  >
-    {item.title}
-  </button>
-</td>
-
-<td className="px-6 py-4 text-slate-600">
-  {item.category}
-</td>
-
-<td className="px-6 py-4">
-  <span
-    className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusStyle(item.status)}`}
-  >
-    {item.status}
-  </span>
-</td>
-
-                      
-
-                      <td className="px-6 py-4 text-slate-600">
-                        {item.category}
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusStyle(item.status)}`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-
-                    </tr>
-                  ))}
-
-                </tbody>
-
-              </table>
+      </tr>
+    ))}
+  </tbody>
+</table>
 
             </div>
           )}

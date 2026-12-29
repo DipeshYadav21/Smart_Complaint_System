@@ -777,7 +777,57 @@ def login_user(user: UserLogin, db = Depends(get_db)):
         "role": result["role"]
     }
 
-       
+
+# Admin View Single Complaint
+
+@app.get("/admin/complaints/{complaint_id}", response_model=ComplaintResponse)
+def admin_view_complaint(
+    complaint_id: int,
+    current_user: dict = Depends(get_current_admin),
+    db = Depends(get_db)
+):
+    connection, cursor = db
+
+    query = "SELECT * FROM complaints WHERE id = %s"
+    cursor.execute(query, (complaint_id,))
+
+    result = cursor.fetchone()
+
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Complaint not found"
+        )
+
+    return result
+
+
+
+@app.get("/admin/dashboard-stats/")
+def get_dashboard_stats(
+    current_user: dict = Depends(get_current_admin),
+    db=Depends(get_db)
+):
+    connection, cursor = db
+
+    query = """
+        SELECT
+            COUNT(*) AS total,
+            COALESCE(SUM(status = 'Pending'), 0) AS pending,
+            COALESCE(SUM(status = 'In Progress'), 0) AS in_progress,
+            COALESCE(SUM(status = 'Resolved'), 0) AS resolved
+        FROM complaints
+    """
+
+    cursor.execute(query)
+    result = cursor.fetchone()
+
+    return {
+        "total": result["total"],
+        "pending": result["pending"],
+        "in_progress": result["in_progress"],
+        "resolved": result["resolved"]
+    }
       
                             
                           
